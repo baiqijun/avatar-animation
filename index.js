@@ -359,12 +359,62 @@ function applyCrop(media, crop, cs) {
         setStyle(media, 'top', '0%');
         return;
     }
+
+    const host = media.parentElement;
+    const srcW = Number(media.videoWidth || media.naturalWidth || 0);
+    const srcH = Number(media.videoHeight || media.naturalHeight || 0);
+    const boxW = host && host.clientWidth ? host.clientWidth : 0;
+    const boxH = host && host.clientHeight ? host.clientHeight : 0;
+
+    if (!srcW || !srcH || !boxW || !boxH) {
+        // 真实尺寸还没拿到：先按裁剪区铺满，等媒体加载好再精确算
+        setStyle(media, 'object-fit', 'fill');
+        setStyle(media, 'object-position', '0% 0%');
+        setStyle(media, 'width', (100 / crop.w).toFixed(4) + '%');
+        setStyle(media, 'height', (100 / crop.h).toFixed(4) + '%');
+        setStyle(media, 'left', (-crop.x / crop.w * 100).toFixed(4) + '%');
+        setStyle(media, 'top', (-crop.y / crop.h * 100).toFixed(4) + '%');
+        if ((!srcW || !srcH) && typeof media.addEventListener === 'function') {
+            const ds = media.dataset;
+            if (!ds || !ds.animSizePending) {
+                if (ds) ds.animSizePending = '1';
+                const onReady = () => {
+                    if (ds) delete ds.animSizePending;
+                    try {
+                        applyCrop(media, crop, cs);
+                    } catch (e) {
+                        /* 忽略 */
+                    }
+                };
+                media.addEventListener(media.tagName === 'VIDEO' ? 'loadedmetadata' : 'load', onReady, { once: true });
+            }
+        }
+        return;
+    }
+
+    const cropW = crop.w * srcW;
+    const cropH = crop.h * srcH;
+    const centerX = (crop.x + crop.w / 2) * srcW;
+    const centerY = (crop.y + crop.h / 2) * srcH;
+    const boxRatio = boxW / boxH;
+
+    // 裁剪区与头像框比例不一致时：保持中心不动，把可见范围扩展到与头像框同比例，
+    // 这样画面永远按自身比例缩放，不会拉伸；多出来的部分由外层裁掉。
+    let visW = cropW;
+    let visH = cropH;
+    if (cropW / cropH > boxRatio) {
+        visH = cropW / boxRatio;
+    } else {
+        visW = cropH * boxRatio;
+    }
+
+    const scale = boxW / visW;
     setStyle(media, 'object-fit', 'fill');
     setStyle(media, 'object-position', '0% 0%');
-    setStyle(media, 'width', (100 / crop.w).toFixed(4) + '%');
-    setStyle(media, 'height', (100 / crop.h).toFixed(4) + '%');
-    setStyle(media, 'left', (-crop.x / crop.w * 100).toFixed(4) + '%');
-    setStyle(media, 'top', (-crop.y / crop.h * 100).toFixed(4) + '%');
+    setStyle(media, 'width', (((srcW * scale) / boxW) * 100).toFixed(4) + '%');
+    setStyle(media, 'height', (((srcH * scale) / boxH) * 100).toFixed(4) + '%');
+    setStyle(media, 'left', ((-(centerX - visW / 2) * scale) / boxW * 100).toFixed(4) + '%');
+    setStyle(media, 'top', ((-(centerY - visH / 2) * scale) / boxH * 100).toFixed(4) + '%');
 }
 
 /**
@@ -475,10 +525,10 @@ function applyMedia(img, binding) {
     } else if (layer.dataset.animCrop) {
         delete layer.dataset.animCrop;
     }
-    applyCrop(media, binding.crop || null, cs || {});
     if (cs) {
         mirrorImageStyle(img, layer, media, cs);
     }
+    applyCrop(media, binding.crop || null, cs || {});
 }
 
 /** 撤掉某个头像上的动画层 */
@@ -731,8 +781,8 @@ function resyncLayout() {
             }
         }
         try {
-            applyCrop(media, crop, cs);
             mirrorImageStyle(img, layer, media, cs);
+            applyCrop(media, crop, cs);
         } catch (e) {
             /* 单个头像失败不影响其它 */
         }

@@ -843,11 +843,52 @@ export function openBindDialog(options) {
                 mediaNode.style.top = '0';
                 return;
             }
+            const srcW = Number(mediaNode.videoWidth || mediaNode.naturalWidth || 0);
+            const srcH = Number(mediaNode.videoHeight || mediaNode.naturalHeight || 0);
+            const boxW = mediaBox.clientWidth || 0;
+            const boxH = mediaBox.clientHeight || 0;
+            if (!srcW || !srcH || !boxW || !boxH) {
+                // 尺寸未就绪：先铺满，等媒体加载后再按真实比例算
+                mediaNode.style.objectFit = 'fill';
+                mediaNode.style.width = (100 / c.w).toFixed(4) + '%';
+                mediaNode.style.height = (100 / c.h).toFixed(4) + '%';
+                mediaNode.style.left = (-c.x / c.w * 100).toFixed(4) + '%';
+                mediaNode.style.top = (-c.y / c.h * 100).toFixed(4) + '%';
+                if (typeof mediaNode.addEventListener === 'function') {
+                    const ds = mediaNode.dataset;
+                    if (!ds || !ds.previewSizePending) {
+                        if (ds) ds.previewSizePending = '1';
+                        mediaNode.addEventListener(mediaNode.tagName === 'VIDEO' ? 'loadedmetadata' : 'load', function () {
+                            if (ds) delete ds.previewSizePending;
+                            try {
+                                applyPreviewCrop();
+                            } catch (e) {
+                                /* 忽略 */
+                            }
+                        }, { once: true });
+                    }
+                }
+                return;
+            }
+            // 与聊天里一致：以裁剪区中心为准，按预览框比例扩展，保证不变形
+            const cropW = c.w * srcW;
+            const cropH = c.h * srcH;
+            const centerX = (c.x + c.w / 2) * srcW;
+            const centerY = (c.y + c.h / 2) * srcH;
+            const boxRatio = boxW / boxH;
+            let visW = cropW;
+            let visH = cropH;
+            if (cropW / cropH > boxRatio) {
+                visH = cropW / boxRatio;
+            } else {
+                visW = cropH * boxRatio;
+            }
+            const scale = boxW / visW;
             mediaNode.style.objectFit = 'fill';
-            mediaNode.style.width = (100 / c.w).toFixed(4) + '%';
-            mediaNode.style.height = (100 / c.h).toFixed(4) + '%';
-            mediaNode.style.left = (-c.x / c.w * 100).toFixed(4) + '%';
-            mediaNode.style.top = (-c.y / c.h * 100).toFixed(4) + '%';
+            mediaNode.style.width = (((srcW * scale) / boxW) * 100).toFixed(4) + '%';
+            mediaNode.style.height = (((srcH * scale) / boxH) * 100).toFixed(4) + '%';
+            mediaNode.style.left = (((-(centerX - visW / 2)) * scale) / boxW * 100).toFixed(4) + '%';
+            mediaNode.style.top = (((-(centerY - visH / 2)) * scale) / boxH * 100).toFixed(4) + '%';
         }
 
         function syncUploadButton() {
