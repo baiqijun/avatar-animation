@@ -1,0 +1,364 @@
+/* 头像动图（mp4 / gif）扩展样式 */
+
+/* 头像容器：视频覆盖层的定位基准 */
+.avatar-anim-host {
+    position: relative;
+}
+
+/* 覆盖层：位置、尺寸、圆角、遮罩都由 JS 按原图算好后写在行内样式里 */
+.avatar-anim-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: transparent;
+    /* 层级由 JS 按原图的 z-index 计算后覆盖，这里只是无主题时的兜底 */
+    z-index: 0;
+}
+
+/* 层里的媒体：默认铺满；选了画面范围时由 JS 放大并位移，框外由外层裁掉 */
+.avatar-anim-media {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center center;
+    pointer-events: none;
+    border: 0;
+    max-width: none;
+    max-height: none;
+    background: transparent;
+}
+
+/* ---------------- 扩展设置面板 ---------------- */
+
+.avatar-anim-drawer.avatar-anim-drawer-closed > .inline-drawer-content {
+    display: none !important;
+}
+
+.avatar-anim-drawer.avatar-anim-drawer-open > .inline-drawer-content {
+    display: block !important;
+}
+
+.avatar-anim-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 8px 2px 4px;
+}
+
+/* ① 开关卡片 */
+.avatar-anim-switches {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--SmartThemeBorderColor, color-mix(in srgb, currentColor 12%, transparent));
+    border-radius: 10px;
+    background: color-mix(in srgb, currentColor 3%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, currentColor 5%, transparent);
+    overflow: hidden;
+}
+
+.avatar-anim-drawer .avatar-anim-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 !important;
+    padding: 9px 12px;
+    line-height: 1.5;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.avatar-anim-drawer .avatar-anim-check + .avatar-anim-check {
+    border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.avatar-anim-drawer .avatar-anim-check:hover {
+    background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.avatar-anim-drawer .avatar-anim-check input {
+    margin: 0;
+    flex: 0 0 auto;
+}
+
+/* 层数输入 */
+.avatar-anim-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 9px 12px;
+    border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.avatar-anim-field-label {
+    flex: 0 0 auto;
+}
+
+.avatar-anim-drawer .avatar-anim-number {
+    width: 62px !important;
+    min-width: 62px;
+    max-width: 62px;
+    margin: 0 !important;
+    padding: 3px 6px !important;
+    text-align: center;
+    border-radius: 7px !important;
+}
+
+.avatar-anim-field-unit {
+    flex: 0 0 auto;
+    opacity: 0.65;
+}
+
+.avatar-anim-field-hint {
+    flex: 1 1 100%;
+    font-size: 0.78em;
+    line-height: 1.5;
+    opacity: 0.45;
+}
+
+/* ② 工具条 */
+.avatar-anim-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 8px 6px 12px;
+    border: 1px solid var(--SmartThemeBorderColor, color-mix(in srgb, currentColor 10%, transparent));
+    border-radius: 10px;
+    background: color-mix(in srgb, currentColor 3%, transparent);
+}
+
+.avatar-anim-formats {
+    font-size: 0.8em;
+    opacity: 0.5;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.avatar-anim-refresh {
+    flex: 0 0 auto;
+    font-size: 0.78em !important;
+    padding: 4px 11px !important;
+    margin: 0 !important;
+    border-radius: 7px !important;
+    white-space: nowrap;
+}
+
+/* ③ 状态提示 */
+.avatar-anim-status {
+    display: none;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 0.86em;
+    line-height: 1.5;
+    word-break: break-word;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+    border-left-width: 3px;
+    border-left-color: var(--SmartThemeBorderColor, color-mix(in srgb, currentColor 24%, transparent));
+}
+
+.avatar-anim-status:not(:empty) {
+    display: block;
+}
+
+.avatar-anim-status.avatar-anim-error {
+    border-left-color: var(--red, #e06c75);
+    color: var(--red, #e06c75);
+    background: rgba(160, 40, 40, 0.12);
+}
+
+.avatar-anim-status.avatar-anim-ok {
+    border-left-color: var(--active, #7bd88f);
+}
+
+/* ④ 分栏 */
+.avatar-anim-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.avatar-anim-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px 7px;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+    cursor: pointer;
+    user-select: none;
+}
+
+.avatar-anim-caret {
+    font-size: 0.82em;
+    opacity: 0.55;
+    transition: transform 0.18s ease;
+    transform: rotate(0deg);
+}
+
+.avatar-anim-collapsed .avatar-anim-caret {
+    transform: rotate(-90deg);
+}
+
+.avatar-anim-collapsed .avatar-anim-section-title {
+    opacity: 0.75;
+}
+
+.avatar-anim-section-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    font-size: 0.92em;
+    letter-spacing: 0.02em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.avatar-anim-section-title i {
+    font-size: 0.92em;
+    opacity: 0.6;
+}
+
+.avatar-anim-section-title .avatar-anim-caret {
+    opacity: 0.7;
+}
+
+.avatar-anim-section-title small {
+    font-weight: normal;
+    opacity: 0.45;
+    font-size: 0.85em;
+    letter-spacing: 0;
+}
+
+.avatar-anim-new {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+    font-size: 0.78em !important;
+    padding: 4px 11px !important;
+    margin: 0 !important;
+    border-radius: 7px !important;
+    white-space: nowrap;
+}
+
+/* ⑤ 列表 */
+.avatar-anim-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 1px;
+}
+
+.avatar-anim-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 11px;
+    border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+    border-radius: 10px;
+    background: linear-gradient(180deg, color-mix(in srgb, currentColor 5%, transparent), color-mix(in srgb, currentColor 2%, transparent));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, currentColor 4%, transparent);
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.avatar-anim-item:hover {
+    border-color: color-mix(in srgb, currentColor 22%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, currentColor 8%, transparent), color-mix(in srgb, currentColor 3%, transparent));
+}
+
+.avatar-anim-item-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.avatar-anim-name {
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.94em;
+}
+
+.avatar-anim-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    font-size: 0.7em;
+    line-height: 1.7;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+    background: color-mix(in srgb, currentColor 4%, transparent);
+    opacity: 0.85;
+}
+
+.avatar-anim-badge-on {
+    /* 跟随当前美化的强调色，而不是写死绿色 */
+    color: var(--SmartThemeQuoteColor, #cfcfda);
+    border-color: color-mix(in srgb, currentColor 44%, transparent);
+    background: color-mix(in srgb, currentColor 13%, transparent);
+    opacity: 1;
+}
+
+.avatar-anim-badge-on::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.avatar-anim-actions {
+    display: flex;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.avatar-anim-actions button {
+    font-size: 0.78em !important;
+    padding: 4px 12px !important;
+    margin: 0 !important;
+    border-radius: 7px !important;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.avatar-anim-actions button:hover {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* ⑥ 空状态与页脚 */
+.avatar-anim-note {
+    padding: 16px 14px;
+    border: 1px dashed color-mix(in srgb, currentColor 14%, transparent);
+    border-radius: 10px;
+    font-size: 0.84em;
+    opacity: 0.6;
+    line-height: 1.6;
+    text-align: center;
+}
+
+.avatar-anim-foot {
+    margin: 0;
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, currentColor 7%, transparent);
+    font-size: 0.78em;
+    opacity: 0.45;
+    line-height: 1.6;
+}

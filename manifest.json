@@ -1,0 +1,10 @@
+{
+    "display_name": "头像动图（mp4 / gif）",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "baiqijun",
+    "version": "1.0.21"
+}
