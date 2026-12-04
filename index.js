@@ -16,6 +16,8 @@ const VIDEO_CLASS = 'avatar-anim-video';
 const UPLOAD_FOLDER = 'avatar_animation';
 const ALLOWED_EXT = ['mp4', 'webm', 'gif'];
 const PRELOAD_MARGIN = 200;
+// 框选比例固定为 3:4：不随美化变化，换主题后不需要重新框选一遍
+const CROP_ASPECT_RATIO = 3 / 4;
 const SWEEP_DELAY = 300;
 
 let stContext = null;
@@ -1215,14 +1217,6 @@ function loadCropModule() {
     return cropModulePromise;
 }
 
-/** 取当前聊天里头像的实际宽高比，裁剪框跟它一致，放大后就不会变形 */
-function currentAvatarRatio() {
-    const img = document.querySelector('.mes .avatar img') || document.querySelector('.avatar img');
-    if (img && img.offsetWidth && img.offsetHeight) {
-        return img.offsetWidth / img.offsetHeight;
-    }
-    return 3 / 4;
-}
 
 /** 打开裁剪框，返回归一化范围；用户取消返回 null */
 async function runCropDialog(mediaUrl, isVideo, initialCrop) {
@@ -1235,7 +1229,7 @@ async function runCropDialog(mediaUrl, isVideo, initialCrop) {
         const result = await mod.openCropDialog({
             mediaUrl: mediaUrl,
             isVideo: isVideo,
-            aspectRatio: currentAvatarRatio(),
+            aspectRatio: CROP_ASPECT_RATIO,
             initialCrop: initialCrop || undefined,
             title: '选择头像范围',
         });
@@ -1333,7 +1327,7 @@ async function openBind(kind, initialKey) {
                 : (kind === 'avatars' ? '角色头像' : '我自己') + ' · 新建',
             items: items,
             initial: initial,
-            aspectRatio: currentAvatarRatio(),
+            aspectRatio: CROP_ASPECT_RATIO,
             upload: uploadRawFile,
             crop: (payload) => runCropDialog(payload.mediaUrl, payload.isVideo, payload.initialCrop),
         });
