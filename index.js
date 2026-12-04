@@ -64,6 +64,7 @@ function settings() {
     if (typeof block.replaceCard !== 'boolean') block.replaceCard = true;
     if (typeof block.dynamicLayers !== 'number' || !Number.isFinite(block.dynamicLayers)) block.dynamicLayers = 0;
     if (!block.collapsed || typeof block.collapsed !== 'object' || Array.isArray(block.collapsed)) block.collapsed = {};
+    if (!block.originals || typeof block.originals !== 'object' || Array.isArray(block.originals)) block.originals = {};
     if (!block.avatars || typeof block.avatars !== 'object') block.avatars = {};
     if (!block.personas || typeof block.personas !== 'object') block.personas = {};
     return block;
@@ -1082,9 +1083,22 @@ function bindControls() {
             if (!current) return;
             current.replaceCard = !!replaceBox.checked;
             persist();
-            setStatus(current.replaceCard
-                ? '以后上传动图时会同时把角色卡头像换成第一帧'
-                : '只显示动图，不改角色卡头像', false);
+            if (current.replaceCard) {
+                setStatus('以后上传或调整动图时，会临时替换角色卡头像；取消勾选会还原', false);
+                return;
+            }
+            setStatus('正在还原之前替换过的角色卡头像…', false);
+            restoreAllOriginals().then((result) => {
+                if (result.total === 0) {
+                    setStatus('只显示动图，不改角色卡头像', false);
+                    return;
+                }
+                setStatus(result.done === result.total
+                    ? '已还原 ' + result.done + ' 个角色卡头像'
+                    : '还原了 ' + result.done + ' / ' + result.total + ' 个角色卡头像，其余请刷新后重试', result.done !== result.total);
+            }).catch(() => {
+                setStatus('还原失败，请稍后重试', true);
+            });
         });
     }
 
@@ -1423,8 +1437,8 @@ function readAvatarSize(name) {
     });
 }
 
-/** 把原角色卡整份备份到酒馆文件区（png 里带着角色设定，备份它等于备份整张卡） */
-async function backupAvatarFile(name, headers) {
+/** 把原角色卡整份备份到酒馆图片区（png 里带着角色设定，备份它等于备份整张卡） */
+async function backupAvatarFile(name) {
     const response = await fetch('/characters/' + encodeURIComponent(name) + '?v=' + Date.now(), { cache: 'reload' });
     if (!response.ok) return null;
     const blob = await response.blob();
@@ -1438,16 +1452,23 @@ async function backupAvatarFile(name, headers) {
         reader.onerror = () => reject(new Error('读取原头像失败'));
         reader.readAsDataURL(blob);
     });
+    const context = getContext();
+    if (!context || typeof context.getRequestHeaders !== 'function') return null;
     const stamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
-    const backupName = 'avatar-backup-' + stamp + '-' + Math.floor(Math.random() * 100000) + '.png';
-    const upload = await fetch('/api/files/upload', {
+    const backupName = 'avatar-origin-' + stamp + '-' + Math.floor(Math.random() * 100000);
+    const upload = await fetch('/api/images/upload', {
         method: 'POST',
-        headers: headers,
-        body: JSON.stringify({ name: backupName, data: base64 }),
+        headers: context.getRequestHeaders(),
+        body: JSON.stringify({
+            image: base64,
+            format: 'png',
+            filename: backupName,
+            ch_name: 'avatar_originals',
+        }),
     });
     if (!upload.ok) return null;
     const payload = await upload.json().catch(() => null);
-    return payload && payload.path ? String(payload.path) : backupName;
+    return payload && payload.path ? String(payload.path) : null;
 }
 
 /** 把新图写回角色卡；角色设定由酒馆自己读出来再写回去，不会被碰 */
@@ -1478,6 +1499,45 @@ function bustAvatarCache(name) {
             img.setAttribute('src', '/characters/' + encoded + '?t=' + stamp);
         }
     }
+}
+
+/** 把某个角色卡的头像还原成替换前备份的原图 */
+async function restoreOriginalAvatar(name, headers) {
+    const block = settings();
+    if (!block || !block.originals || !block.originals[name]) return false;
+    const backupPath = toSrc(block.originals[name]);
+    if (!backupPath) return false;
+    try {
+        const response = await fetch(backupPath, { cache: 'reload' });
+        if (!response.ok) return false;
+        const blob = await response.blob();
+        const ok = await pushAvatarFile(name, blob, headers);
+        if (!ok) return false;
+        delete block.originals[name];
+        persist();
+        bustAvatarCache(name);
+        return true;
+    } catch (e) {
+        console.warn('[头像动图] 还原原头像失败', e);
+        return false;
+    }
+}
+
+/** 把所有被临时替换过的角色卡头像还原 */
+async function restoreAllOriginals() {
+    const block = settings();
+    if (!block || !block.originals) return { done: 0, total: 0 };
+    const names = Object.keys(block.originals);
+    if (names.length === 0) return { done: 0, total: 0 };
+    const context = getContext();
+    if (!context || typeof context.getRequestHeaders !== 'function') return { done: 0, total: names.length };
+    const headers = context.getRequestHeaders({ omitContentType: true });
+    let done = 0;
+    for (const name of names) {
+        if (await restoreOriginalAvatar(name, headers)) done++;
+    }
+    sweepAll();
+    return { done: done, total: names.length };
 }
 
 /**
@@ -1518,16 +1578,27 @@ async function replaceCardWithFirstFrame(name, binding, label) {
     const blob = await canvasToBlob(canvas).catch(() => null);
     if (!blob) throw new Error('生成图片失败');
 
-    setStatus('正在备份原头像…', false);
-    const backupPath = await backupAvatarFile(name, headers);
+    const block = settings();
+    if (!block) throw new Error('读取扩展设置失败');
+
+    // 只备份第一次：万一之前已经替换过，originals 里存的才是真正的原图
+    let backupPath = block.originals[name];
+    if (!backupPath) {
+        setStatus('正在备份原头像…', false);
+        backupPath = await backupAvatarFile(name);
+        if (!backupPath) {
+            throw new Error('原头像备份失败，为保证能还原，这次不做替换');
+        }
+        block.originals[name] = backupPath;
+        persist();
+    }
 
     const ok = await pushAvatarFile(name, blob, headers);
     if (!ok) throw new Error('酒馆拒绝了这次替换');
 
     bustAvatarCache(name);
     sweepAll();
-    const tip = backupPath ? '（原图已备份到 ' + backupPath + '）' : '（原图这次没能备份）';
-    setStatus('已把「' + label + '」的角色卡头像换成第一帧' + tip, false);
+    setStatus('已临时把「' + label + '」的角色卡头像换成第一帧，取消勾选会还原原图', false);
 }
 
 function clearBinding(kind, fileKey) {
@@ -1538,9 +1609,20 @@ function clearBinding(kind, fileKey) {
     }
     delete block[kind][fileKey];
     persist();
-    setStatus('已清除绑定：' + fileKey, false);
     renderLists();
     sweepAll();
+    // 清除绑定等于不再用这个动图，被临时替换过的头像要还原
+    if (kind === 'avatars' && block.originals && block.originals[fileKey]) {
+        const context = getContext();
+        if (context && typeof context.getRequestHeaders === 'function') {
+            setStatus('已清除绑定，正在还原原头像…', false);
+            restoreOriginalAvatar(fileKey, context.getRequestHeaders({ omitContentType: true })).then((ok) => {
+                setStatus(ok ? '已清除绑定，原头像已还原' : '已清除绑定，但原头像还原失败，请刷新后重试', !ok);
+            });
+            return;
+        }
+    }
+    setStatus('已清除绑定：' + fileKey, false);
 }
 
 /* ------------------------------------------------------------------ */
