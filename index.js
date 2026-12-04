@@ -1084,7 +1084,19 @@ function bindControls() {
             current.replaceCard = !!replaceBox.checked;
             persist();
             if (current.replaceCard) {
-                setStatus('以后上传或调整动图时，会临时替换角色卡头像；取消勾选会还原', false);
+                applyFirstFrameToAll().then((result) => {
+                    if (result.total === 0) {
+                        setStatus('已开启：以后上传或调整动图时会临时替换角色卡头像', false);
+                        return;
+                    }
+                    if (result.failed.length === 0) {
+                        setStatus('已把 ' + result.done + ' 个角色的头像换成第一帧，取消勾选会还原', false);
+                    } else {
+                        setStatus('已替换 ' + result.done + ' / ' + result.total + ' 个，这几个没成功：' + result.failed.join('、'), true);
+                    }
+                }).catch(() => {
+                    setStatus('批量替换失败，请稍后重试', true);
+                });
                 return;
             }
             setStatus('正在还原之前替换过的角色卡头像…', false);
@@ -1538,6 +1550,31 @@ async function restoreAllOriginals() {
     }
     sweepAll();
     return { done: done, total: names.length };
+}
+
+/** 把所有已绑定角色的角色卡头像都换成各自动图的第一帧 */
+async function applyFirstFrameToAll() {
+    const block = settings();
+    if (!block || !block.avatars) return { done: 0, total: 0, failed: [] };
+    const table = block.avatars;
+    const keys = Object.keys(table);
+    const failed = [];
+    let done = 0;
+    let index = 0;
+    for (const key of keys) {
+        index++;
+        const binding = normalizeBinding(table[key]);
+        if (!binding) continue;
+        setStatus('正在替换角色卡头像 ' + index + ' / ' + keys.length + '…', false);
+        try {
+            await replaceCardWithFirstFrame(key, binding, displayNameOf('avatars', key));
+            done++;
+        } catch (e) {
+            failed.push(displayNameOf('avatars', key));
+        }
+    }
+    sweepAll();
+    return { done: done, total: keys.length, failed: failed };
 }
 
 /**
