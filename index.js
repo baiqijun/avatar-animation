@@ -400,23 +400,32 @@ function applyCrop(media, crop, cs) {
     const centerY = (crop.y + crop.h / 2) * srcH;
     const boxRatio = boxW / boxH;
 
-    // 裁剪区与头像框比例不一致时：保持中心不动，把可见范围扩展到与头像框同比例，
-    // 这样画面永远按自身比例缩放，不会拉伸；多出来的部分由外层裁掉。
-    let visW = cropW;
-    let visH = cropH;
-    if (cropW / cropH > boxRatio) {
-        visH = cropW / boxRatio;
+    // 和 png 头像一样的 cover 行为：把整幅画面按头像框比例裁切，永远铺满、永远不变形。
+    // 唯一区别是裁切焦点用「你框的位置的中心」，而不是画面正中心。
+    let visW;
+    let visH;
+    if (srcW / srcH > boxRatio) {
+        visH = srcH;
+        visW = srcH * boxRatio;
     } else {
-        visW = cropH * boxRatio;
+        visW = srcW;
+        visH = srcW / boxRatio;
     }
+    // 焦点尽量对准裁剪中心，但不能把可见区推出画面外
+    let visX = centerX - visW / 2;
+    let visY = centerY - visH / 2;
+    const maxX = Math.max(0, srcW - visW);
+    const maxY = Math.max(0, srcH - visH);
+    visX = Math.min(Math.max(visX, 0), maxX);
+    visY = Math.min(Math.max(visY, 0), maxY);
 
     const scale = boxW / visW;
     setStyle(media, 'object-fit', 'fill');
     setStyle(media, 'object-position', '0% 0%');
     setStyle(media, 'width', (((srcW * scale) / boxW) * 100).toFixed(4) + '%');
     setStyle(media, 'height', (((srcH * scale) / boxH) * 100).toFixed(4) + '%');
-    setStyle(media, 'left', ((-(centerX - visW / 2) * scale) / boxW * 100).toFixed(4) + '%');
-    setStyle(media, 'top', ((-(centerY - visH / 2) * scale) / boxH * 100).toFixed(4) + '%');
+    setStyle(media, 'left', ((-visX * scale) / boxW * 100).toFixed(4) + '%');
+    setStyle(media, 'top', ((-visY * scale) / boxH * 100).toFixed(4) + '%');
 }
 
 /**

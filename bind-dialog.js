@@ -870,25 +870,31 @@ export function openBindDialog(options) {
                 }
                 return;
             }
-            // 与聊天里一致：以裁剪区中心为准，按预览框比例扩展，保证不变形
+            // 与聊天里一致：整幅画面按预览框比例 cover，焦点用裁剪中心
             const cropW = c.w * srcW;
             const cropH = c.h * srcH;
             const centerX = (c.x + c.w / 2) * srcW;
             const centerY = (c.y + c.h / 2) * srcH;
             const boxRatio = boxW / boxH;
-            let visW = cropW;
-            let visH = cropH;
-            if (cropW / cropH > boxRatio) {
-                visH = cropW / boxRatio;
+            let visW;
+            let visH;
+            if (srcW / srcH > boxRatio) {
+                visH = srcH;
+                visW = srcH * boxRatio;
             } else {
-                visW = cropH * boxRatio;
+                visW = srcW;
+                visH = srcW / boxRatio;
             }
+            let visX = centerX - visW / 2;
+            let visY = centerY - visH / 2;
+            visX = Math.min(Math.max(visX, 0), Math.max(0, srcW - visW));
+            visY = Math.min(Math.max(visY, 0), Math.max(0, srcH - visH));
             const scale = boxW / visW;
             mediaNode.style.objectFit = 'fill';
             mediaNode.style.width = (((srcW * scale) / boxW) * 100).toFixed(4) + '%';
             mediaNode.style.height = (((srcH * scale) / boxH) * 100).toFixed(4) + '%';
-            mediaNode.style.left = (((-(centerX - visW / 2)) * scale) / boxW * 100).toFixed(4) + '%';
-            mediaNode.style.top = (((-(centerY - visH / 2)) * scale) / boxH * 100).toFixed(4) + '%';
+            mediaNode.style.left = ((-visX * scale) / boxW * 100).toFixed(4) + '%';
+            mediaNode.style.top = ((-visY * scale) / boxH * 100).toFixed(4) + '%';
         }
 
         function syncUploadButton() {
