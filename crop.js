@@ -304,6 +304,17 @@ const STYLE_TEXT = `
 .avatar-anim-crop-handle-sw { left: -10px; bottom: -10px; cursor: nesw-resize; }
 .avatar-anim-crop-handle-se { right: -10px; bottom: -10px; cursor: nwse-resize; }
 
+@media (pointer: coarse) {
+    .avatar-anim-crop-handle {
+        width: 28px;
+        height: 28px;
+    }
+    .avatar-anim-crop-handle-nw { left: -14px; top: -14px; }
+    .avatar-anim-crop-handle-ne { right: -14px; top: -14px; }
+    .avatar-anim-crop-handle-sw { left: -14px; bottom: -14px; }
+    .avatar-anim-crop-handle-se { right: -14px; bottom: -14px; }
+}
+
 .avatar-anim-crop-actions {
     display: flex;
     justify-content: flex-end;
@@ -611,11 +622,13 @@ export function openCropDialog(options) {
             try {
                 target.setPointerCapture(event.pointerId);
             } catch (err) {
-                // 个别环境不支持指针捕获时退化为普通事件冒泡，功能仍然可用
+                // 捕获只是为了更顺滑；拿不到也不影响下面的 document 监听
             }
-            target.addEventListener('pointermove', onPointerMove);
-            target.addEventListener('pointerup', onPointerUp);
-            target.addEventListener('pointercancel', onPointerUp);
+            // 监听挂在 document 上：不依赖指针捕获。手机上拖四角时手指会很快离开
+            // 那个 20px 的小圆点，如果只挂在圆点上，后面的移动事件就收不到了。
+            document.addEventListener('pointermove', onPointerMove, true);
+            document.addEventListener('pointerup', onPointerUp, true);
+            document.addEventListener('pointercancel', onPointerUp, true);
             mask.classList.add('avatar-anim-crop-dragging');
         }
 
@@ -641,9 +654,9 @@ export function openCropDialog(options) {
             if (!drag) return;
             const current = drag;
             drag = null;
-            current.target.removeEventListener('pointermove', onPointerMove);
-            current.target.removeEventListener('pointerup', onPointerUp);
-            current.target.removeEventListener('pointercancel', onPointerUp);
+            document.removeEventListener('pointermove', onPointerMove, true);
+            document.removeEventListener('pointerup', onPointerUp, true);
+            document.removeEventListener('pointercancel', onPointerUp, true);
             try {
                 current.target.releasePointerCapture(current.pointerId);
             } catch (err) {

@@ -876,19 +876,18 @@ export function openBindDialog(options) {
             const centerX = (c.x + c.w / 2) * srcW;
             const centerY = (c.y + c.h / 2) * srcH;
             const boxRatio = boxW / boxH;
+            // 框选范围内部做 cover：框变小 → 放大，比例不同 → 在框内居中裁，不拉伸
             let visW;
             let visH;
-            if (srcW / srcH > boxRatio) {
-                visH = srcH;
-                visW = srcH * boxRatio;
+            if (cropW / cropH > boxRatio) {
+                visH = cropH;
+                visW = cropH * boxRatio;
             } else {
-                visW = srcW;
-                visH = srcW / boxRatio;
+                visW = cropW;
+                visH = cropW / boxRatio;
             }
-            let visX = centerX - visW / 2;
-            let visY = centerY - visH / 2;
-            visX = Math.min(Math.max(visX, 0), Math.max(0, srcW - visW));
-            visY = Math.min(Math.max(visY, 0), Math.max(0, srcH - visH));
+            const visX = centerX - visW / 2;
+            const visY = centerY - visH / 2;
             const scale = boxW / visW;
             mediaNode.style.objectFit = 'fill';
             mediaNode.style.width = (((srcW * scale) / boxW) * 100).toFixed(4) + '%';

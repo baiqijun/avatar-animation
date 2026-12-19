@@ -400,24 +400,20 @@ function applyCrop(media, crop, cs) {
     const centerY = (crop.y + crop.h / 2) * srcH;
     const boxRatio = boxW / boxH;
 
-    // 和 png 头像一样的 cover 行为：把整幅画面按头像框比例裁切，永远铺满、永远不变形。
-    // 唯一区别是裁切焦点用「你框的位置的中心」，而不是画面正中心。
+    // 框选的那一块先放大显示；如果它的比例和头像框不一致，
+    // 就在「框选的这一块内部」居中裁成头像框的比例（等于对框选结果做 cover）。
+    // 这样：框变小 → 画面放大；比例不同 → 不拉伸；且永远铺满、永远不超出框选范围。
     let visW;
     let visH;
-    if (srcW / srcH > boxRatio) {
-        visH = srcH;
-        visW = srcH * boxRatio;
+    if (cropW / cropH > boxRatio) {
+        visH = cropH;
+        visW = cropH * boxRatio;
     } else {
-        visW = srcW;
-        visH = srcW / boxRatio;
+        visW = cropW;
+        visH = cropW / boxRatio;
     }
-    // 焦点尽量对准裁剪中心，但不能把可见区推出画面外
-    let visX = centerX - visW / 2;
-    let visY = centerY - visH / 2;
-    const maxX = Math.max(0, srcW - visW);
-    const maxY = Math.max(0, srcH - visH);
-    visX = Math.min(Math.max(visX, 0), maxX);
-    visY = Math.min(Math.max(visY, 0), maxY);
+    const visX = centerX - visW / 2;
+    const visY = centerY - visH / 2;
 
     const scale = boxW / visW;
     setStyle(media, 'object-fit', 'fill');
